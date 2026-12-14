@@ -1,0 +1,29 @@
+{
+  "name": "desksuite",
+  "productName": "DeskSuite",
+  "version": "0.1.0",
+  "description": "A local, offline office suite: Inkwell for documents, with GridBook and SlideStage to come.",
+  "main": "src/main/main.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && electron .",
+    "dev": "node scripts/build.mjs --watch"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "esbuild": "^0.28.2"
+  },
+  "dependencies": {
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-highlight": "^3.35.2",
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-text-align": "^3.35.2",
+    "@tiptap/extension-text-style": "^3.35.2",
+    "@tiptap/extensions": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "lucide": "^1.91.0"
+  }
+}

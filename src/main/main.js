@@ -1,0 +1,413 @@
+'use strict';
+
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const store = require('./store');
+
+const APP_DIR = path.join(__dirname, '..', '..', 'app');
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const DOC_FILTERS = [{ name: 'Inkwell document', extensions: ['html', 'htm'] }];
+
+// Colours the native window buttons share with the dark title bar.
+const CHROME = { background: '#17181c', symbols: '#c9cbd3', height: 40 };
+
+// One record per open document window, keyed by its webContents id.
+const documents = new Map();
+let launcher = null;
+
+nativeTheme.themeSource = 'dark';
+
+function baseWindowOptions() {
+  return {
+    backgroundColor: CHROME.background,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: CHROME.background, symbolColor: CHROME.symbols, height: CHROME.height },
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: true,
+    },
+  };
+}
+
+// Keep every window on its own page: links in documents open in the system browser.
+function lockNavigation(win) {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalSafely(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url !== win.webContents.getURL()) {
+      event.preventDefault();
+      openExternalSafely(url);
+    }
+  });
+}
+
+function openExternalSafely(url) {
+  try {
+    const { protocol } = new URL(url);
+    if (['http:', 'https:', 'mailto:'].includes(protocol)) shell.openExternal(url);
+  } catch {
+    // Not a URL: ignore.
+  }
+}
+
+function openLauncher() {
+  if (launcher && !launcher.isDestroyed()) {
+    launcher.focus();
+    return launcher;
+  }
+  launcher = new BrowserWindow({
+    ...baseWindowOptions(),
+    width: 980,
+    height: 660,
+    minWidth: 720,
+    minHeight: 480,
+    title: 'DeskSuite',
+  });
+  lockNavigation(launcher);
+  launcher.loadFile(path.join(APP_DIR, 'launcher', 'index.html'));
+  launcher.once('ready-to-show', () => launcher.show());
+  launcher.on('closed', () => {
+    launcher = null;
+  });
+  return launcher;
+}
+
+// ---- Document files ----
+
+const PAGE_SIZES = ['A4', 'Letter'];
+const PAGE_MARGINS = ['normal', 'narrow', 'wide'];
+
+// Page setup travels inside the file, e.g. <meta name="inkwell-page" content="A4 normal">.
+function cleanPage(page) {
+  return {
+    size: PAGE_SIZES.includes(page?.size) ? page.size : 'A4',
+    margins: PAGE_MARGINS.includes(page?.margins) ? page.margins : 'normal',
+  };
+}
+
+function pageOf(fileText) {
+  const match = /<meta\s+name="inkwell-page"\s+content="([^"]*)"/i.exec(fileText);
+  if (!match) return cleanPage(null);
+  const [size, margins] = match[1].split(/\s+/);
+  return cleanPage({ size, margins });
+}
+
+function wrapAsPage(title, bodyHtml, page) {
+  const safeTitle = String(title).replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const { size, margins } = cleanPage(page);
+  return [
+    '<!DOCTYPE html>',
+    '<html>',
+    '<head>',
+    '<meta charset="utf-8">',
+    '<meta name="generator" content="Inkwell (DeskSuite)">',
+    `<meta name="inkwell-page" content="${size} ${margins}">`,
+    `<title>${safeTitle}</title>`,
+    '</head>',
+    '<body>',
+    bodyHtml,
+    '</body>',
+    '</html>',
+    '',
+  ].join('\n');
+}
+
+function bodyOf(fileText) {
+  const match = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(fileText);
+  return match ? match[1].trim() : fileText;
+}
+
+async function readDocument(filePath) {
+  const stats = await fs.stat(filePath);
+  if (stats.size > MAX_FILE_BYTES) throw new Error('This file is larger than 50 MB.');
+  const text = await fs.readFile(filePath, 'utf8');
+  return { html: bodyOf(text), page: pageOf(text) };
+}
+
+function titleFromPath(filePath) {
+  return path.basename(filePath).replace(/\.(html?|HTML?)$/, '');
+}
+
+// ---- Document windows ----
+
+function findWindowForPath(filePath) {
+  for (const [id, doc] of documents) {
+    if (doc.filePath && doc.filePath.toLowerCase() === filePath.toLowerCase()) {
+      return BrowserWindow.getAllWindows().find((w) => w.webContents.id === id);
+    }
+  }
+  return null;
+}
+
+async function openDocumentWindow({ filePath = null, draftId = null } = {}) {
+  if (filePath) {
+    const existing = findWindowForPath(filePath);
+    if (existing) {
+      existing.focus();
+      return existing;
+    }
+  }
+
+  const win = new BrowserWindow({
+    ...baseWindowOptions(),
+    width: 1180,
+    height: 820,
+    minWidth: 760,
+    minHeight: 520,
+    title: 'Inkwell',
+  });
+  const id = win.webContents.id;
+  documents.set(id, {
+    kind: 'inkwell',
+    filePath,
+    draftId: draftId || (filePath ? null : store.newDraftId()),
+    fromDraft: Boolean(draftId),
+    dirty: false,
+    closing: false,
+  });
+  if (filePath) await store.addRecent(filePath, 'inkwell');
+
+  lockNavigation(win);
+  win.loadFile(path.join(APP_DIR, 'inkwell', 'index.html'));
+  win.once('ready-to-show', () => win.show());
+  win.on('close', (event) => onDocumentClose(win, event));
+  win.on('closed', () => {
+    documents.delete(id);
+    if (BrowserWindow.getAllWindows().length === 0) app.quit();
+  });
+  if (launcher && !launcher.isDestroyed()) launcher.close();
+  return win;
+}
+
+function onDocumentClose(win, event) {
+  const doc = documents.get(win.webContents.id);
+  if (!doc || doc.closing || !doc.dirty) return;
+  event.preventDefault();
+  const choice = dialog.showMessageBoxSync(win, {
+    type: 'question',
+    buttons: ['Save', "Don't save", 'Cancel'],
+    defaultId: 0,
+    cancelId: 2,
+    title: 'Inkwell',
+    message: `Save changes to "${doc.title || 'Untitled'}" before closing?`,
+    detail: doc.filePath ? doc.filePath : 'This document has not been saved yet.',
+  });
+  if (choice === 0) {
+    win.webContents.send('doc:save-and-close');
+  } else if (choice === 1) {
+    doc.closing = true;
+    if (doc.draftId) store.deleteDraft(doc.draftId);
+    win.close();
+  }
+}
+
+function docFor(event) {
+  const doc = documents.get(event.sender.id);
+  if (!doc) throw new Error('No document for this window');
+  return doc;
+}
+
+function windowFor(event) {
+  return BrowserWindow.fromWebContents(event.sender);
+}
+
+// ---- Launcher requests ----
+
+ipcMain.handle('suite:list', async () => ({
+  recent: await store.listRecent(),
+  drafts: await store.listDrafts(),
+}));
+
+ipcMain.handle('suite:new', async (_event, kind) => {
+  if (kind !== 'inkwell') return { ok: false, reason: 'This app is not available yet.' };
+  await openDocumentWindow();
+  return { ok: true };
+});
+
+ipcMain.handle('suite:open-dialog', async (event) => {
+  const result = await dialog.showOpenDialog(windowFor(event), {
+    title: 'Open',
+    properties: ['openFile'],
+    filters: DOC_FILTERS,
+  });
+  if (result.canceled || result.filePaths.length === 0) return { ok: false };
+  await openDocumentWindow({ filePath: result.filePaths[0] });
+  return { ok: true };
+});
+
+ipcMain.handle('suite:open-path', async (_event, filePath) => {
+  if (typeof filePath !== 'string') return { ok: false };
+  try {
+    await fs.access(filePath);
+  } catch {
+    await store.removeRecent(filePath);
+    return { ok: false, reason: 'That file was moved or deleted. It has been removed from Recent.' };
+  }
+  await openDocumentWindow({ filePath });
+  return { ok: true };
+});
+
+ipcMain.handle('suite:open-draft', async (_event, draftId) => {
+  const draft = await store.readDraft(draftId);
+  if (!draft) return { ok: false, reason: 'That draft is no longer available.' };
+  await openDocumentWindow({ draftId });
+  return { ok: true };
+});
+
+ipcMain.handle('suite:discard-draft', async (_event, draftId) => {
+  await store.deleteDraft(draftId);
+  return { ok: true };
+});
+
+ipcMain.handle('suite:show-launcher', () => {
+  openLauncher();
+  return { ok: true };
+});
+
+// ---- Document requests ----
+
+ipcMain.handle('doc:init', async (event) => {
+  const doc = docFor(event);
+  if (doc.filePath) {
+    try {
+      const { html, page } = await readDocument(doc.filePath);
+      return { title: titleFromPath(doc.filePath), filePath: doc.filePath, html, page };
+    } catch (err) {
+      return { title: titleFromPath(doc.filePath), filePath: doc.filePath, html: '', page: cleanPage(null), error: `Couldn't open this file: ${err.message}` };
+    }
+  }
+  if (doc.fromDraft) {
+    const draft = await store.readDraft(doc.draftId);
+    if (draft) return { title: draft.title || 'Untitled', filePath: null, html: draft.html, page: cleanPage(draft.page), recovered: true };
+  }
+  return { title: 'Untitled', filePath: null, html: '', page: cleanPage(null) };
+});
+
+ipcMain.on('doc:state', (event, state) => {
+  const doc = documents.get(event.sender.id);
+  if (!doc) return;
+  doc.dirty = Boolean(state.dirty);
+  doc.title = String(state.title || 'Untitled');
+  const win = windowFor(event);
+  if (win) win.setTitle(`${doc.dirty ? '• ' : ''}${doc.title} - Inkwell`);
+});
+
+ipcMain.handle('doc:save', async (event, { html, page, saveAs }) => {
+  const doc = docFor(event);
+  let filePath = doc.filePath;
+  if (!filePath || saveAs) {
+    const result = await dialog.showSaveDialog(windowFor(event), {
+      title: saveAs ? 'Save As' : 'Save',
+      defaultPath: `${doc.title && doc.title !== 'Untitled' ? doc.title : 'Untitled'}.html`,
+      filters: DOC_FILTERS,
+    });
+    if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+    filePath = result.filePath;
+  }
+  try {
+    await fs.writeFile(filePath, wrapAsPage(titleFromPath(filePath), String(html ?? ''), page), 'utf8');
+  } catch (err) {
+    return { ok: false, error: `Couldn't save: ${err.message}` };
+  }
+  if (doc.draftId) await store.deleteDraft(doc.draftId);
+  doc.draftId = null;
+  doc.fromDraft = false;
+  doc.filePath = filePath;
+  await store.addRecent(filePath, 'inkwell');
+  return { ok: true, filePath, title: titleFromPath(filePath) };
+});
+
+// Autosave: a saved document is written back to its own file; an untitled one
+// is kept as a draft that the launcher offers to reopen.
+ipcMain.handle('doc:autosave', async (event, { html, page, title, toFile }) => {
+  const doc = docFor(event);
+  try {
+    if (doc.filePath) {
+      if (!toFile) return { ok: true, target: 'none' };
+      await fs.writeFile(doc.filePath, wrapAsPage(titleFromPath(doc.filePath), String(html ?? ''), page), 'utf8');
+      return { ok: true, target: 'file' };
+    }
+    await store.saveDraft(doc.draftId, 'inkwell', title || 'Untitled', String(html ?? ''), cleanPage(page));
+    return { ok: true, target: 'draft' };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('doc:close-now', (event) => {
+  const doc = docFor(event);
+  doc.closing = true;
+  windowFor(event).close();
+  return { ok: true };
+});
+
+ipcMain.handle('doc:print', (event) => {
+  return new Promise((resolve) => {
+    event.sender.print({ printBackground: true }, (success, failureReason) => {
+      resolve({ ok: success, reason: success ? null : failureReason });
+    });
+  });
+});
+
+ipcMain.handle('doc:export-pdf', async (event, { pageSize }) => {
+  const doc = docFor(event);
+  const result = await dialog.showSaveDialog(windowFor(event), {
+    title: 'Export as PDF',
+    defaultPath: `${doc.title || 'Untitled'}.pdf`,
+    filters: [{ name: 'PDF', extensions: ['pdf'] }],
+  });
+  if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+  try {
+    const pdf = await event.sender.printToPDF({
+      pageSize: pageSize === 'Letter' ? 'Letter' : 'A4',
+      printBackground: true,
+      margins: { marginType: 'none' },
+    });
+    await fs.writeFile(result.filePath, pdf);
+    return { ok: true, filePath: result.filePath };
+  } catch (err) {
+    return { ok: false, error: `Couldn't export: ${err.message}` };
+  }
+});
+
+ipcMain.handle('doc:pick-image', async (event) => {
+  const result = await dialog.showOpenDialog(windowFor(event), {
+    title: 'Insert picture',
+    properties: ['openFile'],
+    filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'] }],
+  });
+  if (result.canceled || result.filePaths.length === 0) return { ok: false };
+  const filePath = result.filePaths[0];
+  const stats = await fs.stat(filePath);
+  if (stats.size > 15 * 1024 * 1024) return { ok: false, error: 'Pictures larger than 15 MB are not supported.' };
+  const ext = path.extname(filePath).slice(1).toLowerCase();
+  const mime = ext === 'jpg' ? 'jpeg' : ext;
+  const data = await fs.readFile(filePath);
+  return { ok: true, src: `data:image/${mime};base64,${data.toString('base64')}`, name: path.basename(filePath) };
+});
+
+// ---- App lifecycle ----
+
+// Only one copy runs; a second launch just brings the existing windows forward.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const [first] = BrowserWindow.getAllWindows();
+    if (first) {
+      if (first.isMinimized()) first.restore();
+      first.focus();
+    } else {
+      openLauncher();
+    }
+  });
+  app.whenReady().then(openLauncher);
+  app.on('window-all-closed', () => app.quit());
+}

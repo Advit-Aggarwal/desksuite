@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:">
+  <title>DeskSuite</title>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+  <header class="titlebar">
+    <span class="mark" id="suite-mark"></span>
+    <span class="title"><strong>DeskSuite</strong></span>
+  </header>
+
+  <div class="launcher">
+    <nav class="apps" aria-label="Apps">
+      <p class="apps-label">Apps</p>
+      <ul id="app-list"></ul>
+      <p class="version">Version 0.1.0 · Works offline</p>
+    </nav>
+
+    <main class="start">
+      <section class="start-head">
+        <h1>Start writing</h1>
+        <p class="lede">Make a new document or pick up where you left off.</p>
+        <div class="start-actions">
+          <button id="btn-new" class="btn primary" type="button">New document</button>
+          <button id="btn-open" class="btn" type="button">Open…</button>
+        </div>
+      </section>
+
+      <section id="drafts-section" class="list-section" hidden>
+        <h2>Unsaved drafts</h2>
+        <p class="section-note">Inkwell kept these automatically. Open one to keep working, or discard it.</p>
+        <ul id="draft-list" class="file-list"></ul>
+      </section>
+
+      <section class="list-section">
+        <h2>Recent</h2>
+        <ul id="recent-list" class="file-list"></ul>
+        <p id="recent-empty" class="empty" hidden>Documents you open or save will show up here.</p>
+      </section>
+    </main>
+  </div>
+
+  <script src="launcher.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Styles allow inline attributes because the editor writes text colour,
+       font and alignment as style attributes. Scripts stay locked to the app. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:">
+  <title>Inkwell</title>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="inkwell.css">
+  <style id="page-setup"></style>
+</head>
+<body>
+  <header class="titlebar">
+    <button id="btn-home" class="titlebar-home" type="button" title="Back to DeskSuite start" aria-label="Back to DeskSuite start"></button>
+    <span class="title"><strong id="doc-title">Untitled</strong> <span id="doc-dirty" class="dirty" hidden>· Edited</span></span>
+    <label class="autosave" title="Write changes to the file automatically after you pause">
+      <input id="autosave-toggle" type="checkbox" checked>
+      <span class="switch" aria-hidden="true"></span>
+      AutoSave
+    </label>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Toolbar tabs">
+    <button class="tab" role="tab" data-tab="file" type="button">File</button>
+    <button class="tab" role="tab" data-tab="home" type="button" aria-selected="true">Home</button>
+    <button class="tab" role="tab" data-tab="insert" type="button">Insert</button>
+    <button class="tab" role="tab" data-tab="layout" type="button">Layout</button>
+    <button class="tab" role="tab" data-tab="view" type="button">View</button>
+  </nav>
+  <div id="toolbar" class="toolbar" role="toolbar" aria-label="Formatting"></div>
+
+  <main id="desk" class="desk">
+    <div id="zoom-frame" class="zoom-frame">
+      <article id="page" class="page"></article>
+    </div>
+  </main>
+
+  <footer class="statusbar">
+    <span id="save-state">Not saved yet</span>
+    <span class="sep" aria-hidden="true"></span>
+    <span id="word-count">0 words</span>
+    <span id="char-count" class="muted">0 characters</span>
+    <span class="spacer"></span>
+    <span id="page-info" class="muted">A4 · Normal margins</span>
+    <span class="sep" aria-hidden="true"></span>
+    <div class="zoom">
+      <button id="zoom-out" class="zoom-btn" type="button" aria-label="Zoom out" title="Zoom out (Ctrl+-)"></button>
+      <input id="zoom-range" type="range" min="50" max="200" step="10" value="100" aria-label="Zoom">
+      <button id="zoom-in" class="zoom-btn" type="button" aria-label="Zoom in" title="Zoom in (Ctrl+=)"></button>
+      <button id="zoom-label" class="zoom-label" type="button" title="Reset zoom to 100% (Ctrl+0)">100%</button>
+    </div>
+  </footer>
+
+  <div id="popover" class="popover" role="dialog" hidden></div>
+
+  <script src="inkwell.js"></script>
+</body>
+</html>

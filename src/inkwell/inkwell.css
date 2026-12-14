@@ -1,0 +1,363 @@
+:root {
+  --accent: oklch(0.74 0.13 285);
+  --accent-strong: oklch(0.80 0.12 285);
+  --accent-ink: oklch(0.22 0.05 285);
+
+  /* Page setup; Layout changes these on <html>. */
+  --page-w: 210mm;
+  --page-h: 297mm;
+  --margin-y: 25.4mm;
+  --margin-x: 25.4mm;
+  --zoom: 1;
+}
+
+body {
+  display: grid;
+  grid-template-rows: 40px auto auto 1fr 30px;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ---- Title bar extras ---- */
+.titlebar-home {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.titlebar-home:hover { background: var(--hover); }
+.titlebar .title { flex: 0 1 auto; }
+.dirty { color: var(--text-3); font-weight: 400; }
+
+.autosave {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.autosave input { position: absolute; opacity: 0; pointer-events: none; }
+.switch {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  background: var(--line-strong);
+  border-radius: 999px;
+  transition: background-color 160ms var(--ease-out);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--text);
+  border-radius: 50%;
+  transition: transform 160ms var(--ease-out);
+}
+.autosave input:checked + .switch { background: var(--accent); }
+.autosave input:checked + .switch::after { transform: translateX(12px); background: var(--accent-ink); }
+.autosave input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
+.autosave.off-for-untitled { color: var(--text-3); }
+
+/* ---- Tabs ---- */
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  background: var(--chrome);
+}
+.tab {
+  position: relative;
+  height: 32px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--text-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  cursor: pointer;
+}
+.tab:hover { color: var(--text); }
+.tab[aria-selected="true"] { color: var(--text); background: var(--panel); }
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px 2px 0 0;
+}
+
+/* ---- Toolbar ---- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 4px;
+  min-height: 46px;
+  padding: 7px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.group { display: flex; align-items: center; gap: 2px; }
+.divider { width: 1px; height: 22px; margin: 0 6px; background: var(--line-strong); }
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.tool svg { width: 17px; height: 17px; flex: none; }
+.tool:hover:not(:disabled) { background: var(--hover); }
+.tool[aria-pressed="true"] {
+  color: var(--accent-strong);
+  background: var(--accent-wash);
+  border-color: color-mix(in oklch, var(--accent) 35%, transparent);
+}
+.tool:disabled { color: var(--text-3); opacity: 0.5; cursor: default; }
+.tool.labelled { padding: 0 10px 0 8px; }
+
+/* A colour button: the icon with a stripe of the current colour under it. */
+.swatch-tool { position: relative; }
+.swatch-tool .stripe {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--stripe, var(--text));
+}
+.swatch-tool svg { margin-top: -3px; }
+
+.select {
+  height: 30px;
+  padding: 0 26px 0 9px;
+  font: inherit;
+  color: var(--text);
+  background-color: var(--raised);
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-2) 50%), linear-gradient(135deg, var(--text-2) 50%, transparent 50%);
+  background-position: calc(100% - 13px) 13px, calc(100% - 9px) 13px;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  appearance: none;
+  cursor: pointer;
+}
+.select:hover { border-color: #4b4f5a; }
+.select option { background: var(--raised); color: var(--text); }
+.select.style { width: 128px; }
+.select.font { width: 156px; }
+.select.size { width: 64px; }
+
+/* ---- Desk and page ---- */
+.desk {
+  overflow: auto;
+  padding: 32px 24px 64px;
+  background: var(--well);
+}
+.zoom-frame { width: max-content; margin: 0 auto; zoom: var(--zoom); }
+
+.page {
+  width: var(--page-w);
+  min-height: var(--page-h);
+  padding: var(--margin-y) var(--margin-x);
+  color: #1d1d21;
+  background-color: #ffffff;
+  /* Faint lines where each printed page ends. */
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--page-h) - 1px),
+    #c9ccd6 calc(var(--page-h) - 1px),
+    #c9ccd6 var(--page-h)
+  );
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 18px 48px -18px rgb(0 0 0 / 0.7);
+  cursor: text;
+}
+
+/* ---- Document content (the editor) ---- */
+.page .ProseMirror {
+  min-height: calc(var(--page-h) - 2 * var(--margin-y));
+  font-family: Cambria, Georgia, serif;
+  font-size: 12pt;
+  line-height: 1.45;
+  outline: none;
+  caret-color: oklch(0.45 0.2 285);
+  overflow-wrap: break-word;
+}
+.page .ProseMirror ::selection { background: oklch(0.86 0.07 285); color: inherit; }
+.page .ProseMirror > * { margin: 0 0 8pt; }
+.page .ProseMirror h1 { font-size: 22pt; line-height: 1.2; margin: 18pt 0 8pt; font-weight: 700; }
+.page .ProseMirror h2 { font-size: 16pt; line-height: 1.25; margin: 14pt 0 6pt; font-weight: 700; }
+.page .ProseMirror h3 { font-size: 13pt; line-height: 1.3; margin: 12pt 0 4pt; font-weight: 700; }
+.page .ProseMirror > :first-child { margin-top: 0; }
+.page .ProseMirror ul, .page .ProseMirror ol { padding-left: 24pt; }
+.page .ProseMirror li > p { margin: 0 0 3pt; }
+.page .ProseMirror blockquote {
+  margin: 10pt 0 10pt 0;
+  padding: 2pt 16pt;
+  color: #3e3f48;
+  font-style: italic;
+  border: 0;
+  background: #f3f2f8;
+  border-radius: 3px;
+}
+.page .ProseMirror a { color: #3d3aa8; text-decoration: underline; text-underline-offset: 2px; }
+.page .ProseMirror hr { border: 0; border-top: 1px solid #b9bcc7; margin: 14pt 0; }
+.page .ProseMirror img { max-width: 100%; height: auto; display: block; margin: 6pt 0; }
+.page .ProseMirror img.ProseMirror-selectednode { outline: 2px solid oklch(0.6 0.18 285); outline-offset: 2px; }
+.page .ProseMirror code { font-family: Consolas, monospace; font-size: 0.92em; background: #f1f1f4; padding: 1px 3px; border-radius: 3px; }
+.page .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: #8a8c96;
+  pointer-events: none;
+}
+
+/* Page break: a labelled dashed rule on screen, a real break when printed. */
+.page .ProseMirror .page-break {
+  position: relative;
+  height: 22px;
+  margin: 12pt 0;
+  border-top: 1px dashed #a5a8b4;
+  user-select: none;
+}
+.page .ProseMirror .page-break::after {
+  content: "Page break";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 8px;
+  font: 500 10px var(--font-ui);
+  color: #6f7280;
+  background: #ffffff;
+}
+.page .ProseMirror .page-break.ProseMirror-selectednode { border-top-color: oklch(0.6 0.18 285); }
+
+/* ---- Status bar ---- */
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--text-2);
+  background: var(--chrome);
+  border-top: 1px solid var(--line);
+}
+.statusbar .muted { color: var(--text-3); }
+.statusbar .spacer { flex: 1; }
+.statusbar .sep { width: 1px; height: 14px; background: var(--line-strong); }
+#save-state.saving { color: var(--text-3); }
+#save-state.error { color: var(--danger); }
+
+.zoom { display: flex; align-items: center; gap: 4px; }
+.zoom-btn, .zoom-label {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 4px;
+  font: inherit;
+  color: var(--text-2);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.zoom-btn:hover, .zoom-label:hover { background: var(--hover); color: var(--text); }
+.zoom-btn svg { width: 14px; height: 14px; }
+.zoom-label { min-width: 42px; }
+.zoom input[type="range"] { width: 110px; accent-color: var(--accent); }
+
+/* ---- Popover (colours, links) ---- */
+.popover {
+  position: fixed;
+  z-index: 40;
+  padding: 10px;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  box-shadow: 0 14px 36px -10px rgb(0 0 0 / 0.6);
+}
+.popover-title { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.swatches { display: grid; grid-template-columns: repeat(8, 22px); gap: 5px; }
+.swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: var(--c);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.swatch:hover { transform: scale(1.12); }
+.swatch[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 1px; }
+.popover .reset { margin-top: 9px; width: 100%; }
+
+.link-form { display: grid; gap: 8px; width: 300px; }
+.link-form label { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.link-form input {
+  height: 30px;
+  padding: 0 9px;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+}
+.link-form input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.link-form .row { display: flex; gap: 6px; justify-content: flex-end; }
+.link-form .hint { margin: 0; font-size: 11.5px; color: var(--text-3); }
+.link-form .error { margin: 0; font-size: 12px; color: var(--danger); }
+
+/* ---- File tab: large labelled actions ---- */
+.file-actions .tool { height: 34px; }
+
+/* ---- Printing: only the page content, no chrome ---- */
+@media print {
+  html, body { height: auto; overflow: visible; background: #ffffff; }
+  body { display: block; }
+  .titlebar, .tabs, .toolbar, .statusbar, .popover, .toast { display: none !important; }
+  .desk { overflow: visible; padding: 0; background: #ffffff; }
+  .zoom-frame { zoom: 1; width: auto; }
+  .page {
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  .page .ProseMirror { min-height: 0; }
+  .page .ProseMirror .page-break { height: 0; margin: 0; border: 0; break-after: page; }
+  .page .ProseMirror .page-break::after { display: none; }
+}
