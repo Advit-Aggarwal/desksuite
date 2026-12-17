@@ -21,8 +21,9 @@ contextBridge.exposeInMainWorld('desk', {
     autosave: (html, page, title, toFile) => ipcRenderer.invoke('doc:autosave', { html, page, title, toFile }),
     closeNow: () => ipcRenderer.invoke('doc:close-now'),
     print: () => ipcRenderer.invoke('doc:print'),
-    exportPdf: (pageSize) => ipcRenderer.invoke('doc:export-pdf', { pageSize }),
+    exportPdf: (page) => ipcRenderer.invoke('doc:export-pdf', { page }),
     pickImage: () => ipcRenderer.invoke('doc:pick-image'),
+    clipboard: (action) => ipcRenderer.invoke('doc:clipboard', action),
     onSaveAndClose: (callback) => {
       ipcRenderer.on('doc:save-and-close', () => callback());
     },

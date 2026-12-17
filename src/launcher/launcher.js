@@ -1,5 +1,6 @@
 import { FileText, Feather, Sheet, Presentation, LayoutGrid, FileClock, Trash2 } from 'lucide';
 import { icon, toast, timeAgo, el } from '../shared/ui.js';
+import { desk } from '../shared/bridge.js';
 
 // The suite's apps. Later versions switch `ready` on for GridBook and SlideStage.
 const APPS = [
@@ -28,12 +29,12 @@ for (const app of APPS) {
 }
 
 async function newDocument(kind = 'inkwell') {
-  const result = await window.desk.suite.newDocument(kind);
+  const result = await desk.suite.newDocument(kind);
   if (!result.ok && result.reason) toast(result.reason, { error: true });
 }
 
 document.getElementById('btn-new').addEventListener('click', () => newDocument('inkwell'));
-document.getElementById('btn-open').addEventListener('click', () => window.desk.suite.openDialog());
+document.getElementById('btn-open').addEventListener('click', () => desk.suite.openDialog());
 
 function folderOf(filePath) {
   const parts = filePath.split(/[\\/]/);
@@ -59,7 +60,7 @@ function recentRow(entry) {
     el('span', { class: 'file-side', text: timeAgo(entry.openedAt) }),
   );
   const open = async () => {
-    const result = await window.desk.suite.openPath(entry.path);
+    const result = await desk.suite.openPath(entry.path);
     if (!result.ok && result.reason) {
       toast(result.reason, { error: true });
       render();
@@ -94,11 +95,11 @@ function draftRow(draft) {
     el('span', { class: 'file-side' }, openButton, discard),
   );
   openButton.addEventListener('click', async () => {
-    const result = await window.desk.suite.openDraft(draft.id);
+    const result = await desk.suite.openDraft(draft.id);
     if (!result.ok && result.reason) toast(result.reason, { error: true });
   });
   discard.addEventListener('click', async () => {
-    await window.desk.suite.discardDraft(draft.id);
+    await desk.suite.discardDraft(draft.id);
     toast('Draft discarded.');
     render();
   });
@@ -106,7 +107,7 @@ function draftRow(draft) {
 }
 
 async function render() {
-  const { recent, drafts } = await window.desk.suite.list();
+  const { recent, drafts } = await desk.suite.list();
 
   const draftList = document.getElementById('draft-list');
   draftList.replaceChildren(...drafts.map(draftRow));
@@ -125,7 +126,7 @@ document.addEventListener('keydown', (event) => {
     newDocument('inkwell');
   } else if (key === 'o') {
     event.preventDefault();
-    window.desk.suite.openDialog();
+    desk.suite.openDialog();
   }
 });
 

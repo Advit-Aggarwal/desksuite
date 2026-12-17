@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const store = require('./store');
@@ -57,6 +57,34 @@ function openExternalSafely(url) {
   }
 }
 
+// Right-click menu for documents: spelling suggestions first, then the clipboard.
+function addEditingMenu(win) {
+  win.webContents.on('context-menu', (_event, params) => {
+    const items = [];
+    if (params.misspelledWord) {
+      const suggestions = params.dictionarySuggestions.slice(0, 6);
+      if (suggestions.length === 0) items.push({ label: 'No spelling suggestions', enabled: false });
+      for (const suggestion of suggestions) {
+        items.push({ label: suggestion, click: () => win.webContents.replaceMisspelling(suggestion) });
+      }
+      items.push(
+        { label: 'Add to dictionary', click: () => win.webContents.session.addWordToSpellCheckerDictionary(params.misspelledWord) },
+        { type: 'separator' },
+      );
+    }
+    const { canCut, canCopy, canPaste, canSelectAll } = params.editFlags;
+    items.push(
+      { label: 'Cut', role: 'cut', enabled: canCut },
+      { label: 'Copy', role: 'copy', enabled: canCopy },
+      { label: 'Paste', role: 'paste', enabled: canPaste },
+      { label: 'Paste as plain text', role: 'pasteAndMatchStyle', enabled: canPaste },
+      { type: 'separator' },
+      { label: 'Select all', role: 'selectAll', enabled: canSelectAll },
+    );
+    Menu.buildFromTemplate(items).popup({ window: win });
+  });
+}
+
 function openLauncher() {
   if (launcher && !launcher.isDestroyed()) {
     launcher.focus();
@@ -82,33 +110,60 @@ function openLauncher() {
 // ---- Document files ----
 
 const PAGE_SIZES = ['A4', 'Letter'];
-const PAGE_MARGINS = ['normal', 'narrow', 'wide'];
+const MARGIN_PRESETS = {
+  normal: [25.4, 25.4, 25.4, 25.4],
+  narrow: [12.7, 12.7, 12.7, 12.7],
+  wide: [25.4, 50.8, 25.4, 50.8],
+};
 
-// Page setup travels inside the file, e.g. <meta name="inkwell-page" content="A4 normal">.
+function clampMargin(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 25.4;
+  return Math.round(Math.min(80, Math.max(0, number)) * 10) / 10;
+}
+
+// Page setup travels inside the file, e.g.
+// <meta name="inkwell-page" content="A4 portrait 25.4 25.4 25.4 25.4"> (margins in mm: top right bottom left).
+// Files from 0.1 used "A4 normal"; those still open.
 function cleanPage(page) {
+  const size = PAGE_SIZES.includes(page?.size) ? page.size : 'A4';
+  const orientation = page?.orientation === 'landscape' ? 'landscape' : 'portrait';
+  let margins = page?.margins;
+  if (typeof margins === 'string') margins = MARGIN_PRESETS[margins];
+  if (Array.isArray(margins)) margins = { top: margins[0], right: margins[1], bottom: margins[2], left: margins[3] };
+  if (!margins || typeof margins !== 'object') margins = { top: 25.4, right: 25.4, bottom: 25.4, left: 25.4 };
   return {
-    size: PAGE_SIZES.includes(page?.size) ? page.size : 'A4',
-    margins: PAGE_MARGINS.includes(page?.margins) ? page.margins : 'normal',
+    size,
+    orientation,
+    margins: {
+      top: clampMargin(margins.top),
+      right: clampMargin(margins.right),
+      bottom: clampMargin(margins.bottom),
+      left: clampMargin(margins.left),
+    },
   };
 }
 
 function pageOf(fileText) {
   const match = /<meta\s+name="inkwell-page"\s+content="([^"]*)"/i.exec(fileText);
   if (!match) return cleanPage(null);
-  const [size, margins] = match[1].split(/\s+/);
-  return cleanPage({ size, margins });
+  const parts = match[1].trim().split(/\s+/);
+  if (parts.length === 2) return cleanPage({ size: parts[0], margins: parts[1] });
+  const [size, orientation, ...margins] = parts;
+  return cleanPage({ size, orientation, margins: margins.map(Number) });
 }
 
 function wrapAsPage(title, bodyHtml, page) {
   const safeTitle = String(title).replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
-  const { size, margins } = cleanPage(page);
+  const { size, orientation, margins } = cleanPage(page);
+  const marginText = [margins.top, margins.right, margins.bottom, margins.left].join(' ');
   return [
     '<!DOCTYPE html>',
     '<html>',
     '<head>',
     '<meta charset="utf-8">',
     '<meta name="generator" content="Inkwell (DeskSuite)">',
-    `<meta name="inkwell-page" content="${size} ${margins}">`,
+    `<meta name="inkwell-page" content="${size} ${orientation} ${marginText}">`,
     `<title>${safeTitle}</title>`,
     '</head>',
     '<body>',
@@ -175,6 +230,7 @@ async function openDocumentWindow({ filePath = null, draftId = null } = {}) {
   if (filePath) await store.addRecent(filePath, 'inkwell');
 
   lockNavigation(win);
+  addEditingMenu(win);
   win.loadFile(path.join(APP_DIR, 'inkwell', 'index.html'));
   win.once('ready-to-show', () => win.show());
   win.on('close', (event) => onDocumentClose(win, event));
@@ -348,6 +404,14 @@ ipcMain.handle('doc:close-now', (event) => {
   return { ok: true };
 });
 
+// Cut, copy and paste for the in-page menus (the page itself may not read the clipboard).
+const CLIPBOARD_ACTIONS = new Set(['cut', 'copy', 'paste', 'pasteAndMatchStyle']);
+ipcMain.handle('doc:clipboard', (event, action) => {
+  if (!CLIPBOARD_ACTIONS.has(action)) return { ok: false };
+  event.sender[action]();
+  return { ok: true };
+});
+
 ipcMain.handle('doc:print', (event) => {
   return new Promise((resolve) => {
     event.sender.print({ printBackground: true }, (success, failureReason) => {
@@ -356,7 +420,8 @@ ipcMain.handle('doc:print', (event) => {
   });
 });
 
-ipcMain.handle('doc:export-pdf', async (event, { pageSize }) => {
+ipcMain.handle('doc:export-pdf', async (event, { page }) => {
+  const { size, orientation } = cleanPage(page);
   const doc = docFor(event);
   const result = await dialog.showSaveDialog(windowFor(event), {
     title: 'Export as PDF',
@@ -366,7 +431,8 @@ ipcMain.handle('doc:export-pdf', async (event, { pageSize }) => {
   if (result.canceled || !result.filePath) return { ok: false, canceled: true };
   try {
     const pdf = await event.sender.printToPDF({
-      pageSize: pageSize === 'Letter' ? 'Letter' : 'A4',
+      pageSize: size,
+      landscape: orientation === 'landscape',
       printBackground: true,
       margins: { marginType: 'none' },
     });

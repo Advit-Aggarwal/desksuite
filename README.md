@@ -4,11 +4,15 @@ A local office suite for your desktop. It runs offline, keeps your files on your
 
 | App | For | Status |
 |---|---|---|
-| **Inkwell** | Documents | Available (0.1.0) |
+| **Inkwell** | Documents | Available (0.2.0) |
 | **GridBook** | Spreadsheets | Planned |
 | **SlideStage** | Presentations | Planned |
 
 DeskSuite is an independent project. It is not affiliated with, and doesn't copy the design of, any commercial office suite.
+
+## Design preview
+
+`npm run dev` rebuilds the pages into `app/` as you edit. You can also open `app/inkwell/index.html` or `app/launcher/index.html` through any local web server. In a browser the pages use sample content, and actions that need the desktop app (saving, opening, PDF) say so.
 
 ## Run it
 
@@ -31,18 +35,34 @@ npm start
 
 **Home tab**
 - Undo and redo
+- Cut, copy and paste
+- Format painter: click to copy the look of the text at the cursor, then select text or click a word to paint it on. Double-click to keep painting until Esc. It paints only the text you pick; select a whole paragraph to copy its paragraph style (heading or normal text, alignment, indent) as well
 - Paragraph styles: normal text, three heading levels, quote
 - Font (any of 18 fonts that come with Windows) and size (8–72 pt)
-- Bold, italic, underline, strikethrough
+- Bold, italic, underline, strikethrough, subscript, superscript
 - Text colour and highlight colour
+- Change case (sentence case, lowercase, UPPERCASE, Capitalise Each Word, tOGGLE cASE), from a menu, or one click at a time with the Cycle case button (Shift+F3)
 - Clear formatting
-- Bulleted and numbered lists, with list levels
+- Bulleted, numbered and checklist lists, with list levels
+- Paragraph indent (Ctrl+M / Ctrl+Shift+M)
+- Find and Replace (Ctrl+F / Ctrl+H): every match is highlighted, with match case, Replace and Replace all
 - Alignment: left, centre, right, justify
 - Line spacing
 
-**Insert tab:** pictures (embedded in the file), links, quotes, horizontal lines, page breaks
+**Insert tab:** tables (pick a size on a grid), pictures (embedded in the file), links, quotes, horizontal lines, page breaks, checklists, date and time, symbols
 
-**Layout tab:** page size (A4 or Letter) and margins (normal, narrow or wide). These are saved with the document.
+**Table tab** (shows up when the cursor is in a table): every table tool in one place.
+- Add rows and columns, merge and split cells
+- Header row and header column
+- Cell shading
+- Borders for the whole table or the selected cells: colour, and width from none to 6 pt
+- Delete rows, columns or the table
+
+Drag column borders to resize them. Right-click a cell for the everyday ones: cut, copy, paste, insert, delete, merge, shading, and a shortcut to the Table tab.
+
+**Layout tab:** page size (A4 or Letter), portrait or landscape, and margins (normal, narrow or wide). Page setup is saved with the document.
+
+**Rulers:** a horizontal and a vertical ruler in centimetres, counted from the margin. Drag the edge of the shaded margin to set any margin, or focus a margin edge and use the arrow keys (Shift for bigger steps). Hide the rulers from the View tab.
 
 **View tab:** zoom from 50% to 200%, fit to page width, and Ctrl + mouse wheel. Faint lines on the page show where each printed page ends.
 
@@ -57,7 +77,7 @@ npm start
 - A document you haven't saved yet is kept as a draft, so it survives a crash.
 - Closing with unsaved changes asks whether to save them.
 
-**Also:** a live word and character count, and spell check (Windows' own).
+**Also:** a live word and character count, and spell check (Windows' own). Right-click a misspelt word for suggestions or to add it to the dictionary. Outside tables, the right-click menu also has cut, copy, paste, paste as plain text and select all.
 
 ### Shortcuts
 
@@ -69,6 +89,10 @@ npm start
 | Ctrl+B / I / U | Bold / Italic / Underline |
 | Ctrl+Shift+X | Strikethrough |
 | Ctrl+K | Link |
+| Ctrl+F / Ctrl+H | Find / Replace |
+| Ctrl+, / Ctrl+. | Subscript / superscript |
+| Shift+F3 | Cycle case |
+| Ctrl+M / Ctrl+Shift+M | Indent / outdent |
 | Ctrl+Shift+8 / Ctrl+Shift+7 | Bulleted / numbered list |
 | Ctrl+Shift+L / E / R / J | Align left / centre / right / justify |
 | Ctrl+Enter | Page break |
@@ -77,13 +101,14 @@ npm start
 
 ### File format
 
-Inkwell saves plain `.html` files, so any browser can open them. Page size and margins are stored in a `<meta name="inkwell-page">` tag. `.docx` import and export are planned for a later version.
+Inkwell saves plain `.html` files, so any browser can open them. Page size, orientation and margins (in mm) are stored in a `<meta name="inkwell-page">` tag. Files from 0.1 open as before. `.docx` import and export are planned for a later version.
 
 ## Roadmap
 
 | Version | Planned |
 |---|---|
-| 0.2 | Inkwell: open and save `.docx`, tables, spell-check suggestions, headers and footers |
+| 0.2 | Inkwell: rulers and custom margins, landscape, tables, find and replace, checklists, indent, change case, sub/superscript, symbols, date, spell-check suggestions, table shading and borders, format painter (done) |
+| 0.2.x | Inkwell: open and save `.docx`, headers and footers, page numbers |
 | 0.3 | GridBook: grid, formulas, formatting, multiple sheets, CSV |
 | 0.4 | SlideStage: slides, text boxes, shapes, pictures, presenting |
 | Later | `.xlsx` and `.pptx`, charts, styles, comments, templates |

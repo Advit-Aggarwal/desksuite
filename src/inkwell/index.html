@@ -28,11 +28,15 @@
     <button class="tab" role="tab" data-tab="insert" type="button">Insert</button>
     <button class="tab" role="tab" data-tab="layout" type="button">Layout</button>
     <button class="tab" role="tab" data-tab="view" type="button">View</button>
+    <button class="tab contextual" role="tab" data-tab="table" type="button" hidden>Table</button>
   </nav>
   <div id="toolbar" class="toolbar" role="toolbar" aria-label="Formatting"></div>
 
   <main id="desk" class="desk">
     <div id="zoom-frame" class="zoom-frame">
+      <div class="ruler-corner" aria-hidden="true"></div>
+      <div id="ruler-h" class="ruler ruler-h" aria-label="Horizontal ruler"></div>
+      <div id="ruler-v" class="ruler ruler-v" aria-label="Vertical ruler"></div>
       <article id="page" class="page"></article>
     </div>
   </main>

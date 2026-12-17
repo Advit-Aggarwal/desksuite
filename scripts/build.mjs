@@ -1,7 +1,7 @@
 // Builds the pages into app/: bundles each page's script and copies its HTML, CSS and fonts.
 // Usage: node scripts/build.mjs [--watch]
 import * as esbuild from 'esbuild';
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, watch as watchFiles, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,6 +39,17 @@ const options = {
 if (watch) {
   const context = await esbuild.context(options);
   await context.watch();
+  // esbuild rebuilds the scripts; copy page HTML, CSS and fonts as they change too.
+  watchFiles(src, { recursive: true }, (_event, file) => {
+    if (!file || file.endsWith('.js')) return;
+    const from = path.join(src, file);
+    if (!existsSync(from)) return;
+    try {
+      cpSync(from, path.join(out, file), { recursive: true });
+    } catch (err) {
+      console.warn(`Couldn't copy ${file}: ${err.message}`);
+    }
+  });
   console.log('Watching src/ for changes…');
 } else {
   await esbuild.build(options);
