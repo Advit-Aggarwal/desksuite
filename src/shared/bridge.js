@@ -19,7 +19,29 @@ const SAMPLE_DOC = `
 <p style="text-align: center">See you at the bus stop at 7:30.</p>
 `;
 
+// A small budget for the GridBook preview.
+const SAMPLE_WORKBOOK = JSON.stringify({
+  format: 'gridbook',
+  version: 1,
+  active: 0,
+  sheets: [{
+    name: 'Trip budget',
+    cols: { A: 150, B: 96, C: 96, D: 110 },
+    cells: {
+      A1: { v: 'Item', s: { bold: true, fill: '#dde7f7' } }, B1: { v: 'Cost', s: { bold: true, fill: '#dde7f7', align: 'right' } },
+      C1: { v: 'People', s: { bold: true, fill: '#dde7f7', align: 'right' } }, D1: { v: 'Total', s: { bold: true, fill: '#dde7f7', align: 'right' } },
+      A2: { v: 'Bus tickets' }, B2: { v: '450', s: { numFmt: 'currency' } }, C2: { v: '12' }, D2: { v: '=B2*C2', s: { numFmt: 'currency' } },
+      A3: { v: 'Lake walk guide' }, B3: { v: '1200', s: { numFmt: 'currency' } }, C3: { v: '1' }, D3: { v: '=B3*C3', s: { numFmt: 'currency' } },
+      A4: { v: 'Museum entry' }, B4: { v: '150', s: { numFmt: 'currency' } }, C4: { v: '12' }, D4: { v: '=B4*C4', s: { numFmt: 'currency' } },
+      A5: { v: 'Lunch' }, B5: { v: '220', s: { numFmt: 'currency' } }, C5: { v: '12' }, D5: { v: '=B5*C5', s: { numFmt: 'currency' } },
+      A7: { v: 'Total', s: { bold: true } }, D7: { v: '=SUM(D2:D5)', s: { bold: true, numFmt: 'currency' } },
+      A8: { v: 'Per person', s: { italic: true } }, D8: { v: '=D7/C2', s: { italic: true, numFmt: 'currency' } },
+    },
+  }],
+});
+
 const DAY = 24 * 60 * 60 * 1000;
+const onGridBook = () => window.location.pathname.includes('/gridbook/');
 
 function previewOnly(action) {
   toast(`${action} works in the desktop app. This is the browser preview.`);
@@ -37,8 +59,8 @@ const browserDesk = {
       ],
       drafts: [{ id: 'sample-draft', kind: 'inkwell', title: 'Untitled', savedAt: Date.now() - 3 * 60 * 1000 }],
     }),
-    newDocument: async () => {
-      window.location.href = '../inkwell/index.html';
+    newDocument: async (kind = 'inkwell') => {
+      window.location.href = `../${kind === 'gridbook' ? 'gridbook' : 'inkwell'}/index.html`;
       return { ok: true };
     },
     openDialog: async () => previewOnly('Opening files'),
@@ -57,10 +79,15 @@ const browserDesk = {
     },
   },
   doc: {
-    init: async () => ({ title: 'Field trip plan', filePath: null, html: SAMPLE_DOC, page: { size: 'A4', margins: 'normal' } }),
+    init: async () =>
+      onGridBook()
+        ? { title: 'Trip budget', filePath: null, format: 'gridbook', content: SAMPLE_WORKBOOK }
+        : { title: 'Field trip plan', filePath: null, html: SAMPLE_DOC, page: { size: 'A4', margins: 'normal' } },
     setState: () => {},
     save: async () => ({ ...previewOnly('Saving'), canceled: true }),
     autosave: async () => ({ ok: true, target: 'none' }),
+    saveWorkbook: async () => ({ ...previewOnly('Saving'), canceled: true }),
+    autosaveWorkbook: async () => ({ ok: true, target: 'none' }),
     closeNow: async () => ({ ok: true }),
     print: async () => {
       window.print();

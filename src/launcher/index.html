@@ -18,29 +18,30 @@
     <nav class="apps" aria-label="Apps">
       <p class="apps-label">Apps</p>
       <ul id="app-list"></ul>
-      <p class="version">Version 0.2.0 · Works offline</p>
+      <p class="version">Version 0.3.0 · Works offline</p>
     </nav>
 
     <main class="start">
       <section class="start-head">
-        <h1>Start writing</h1>
-        <p class="lede">Make a new document or pick up where you left off.</p>
+        <h1>Start something new</h1>
+        <p class="lede">Make a new document or workbook, or pick up where you left off.</p>
         <div class="start-actions">
           <button id="btn-new" class="btn primary" type="button">New document</button>
+          <button id="btn-new-book" class="btn primary book" type="button">New workbook</button>
           <button id="btn-open" class="btn" type="button">Open…</button>
         </div>
       </section>
 
       <section id="drafts-section" class="list-section" hidden>
         <h2>Unsaved drafts</h2>
-        <p class="section-note">Inkwell kept these automatically. Open one to keep working, or discard it.</p>
+        <p class="section-note">DeskSuite kept these automatically. Open one to keep working, or discard it.</p>
         <ul id="draft-list" class="file-list"></ul>
       </section>
 
       <section class="list-section">
         <h2>Recent</h2>
         <ul id="recent-list" class="file-list"></ul>
-        <p id="recent-empty" class="empty" hidden>Documents you open or save will show up here.</p>
+        <p id="recent-empty" class="empty" hidden>Documents and workbooks you open or save will show up here.</p>
       </section>
     </main>
   </div>

@@ -1,11 +1,11 @@
-import { FileText, Feather, Sheet, Presentation, LayoutGrid, FileClock, Trash2 } from 'lucide';
+import { FileText, Feather, Sheet, Presentation, LayoutGrid, FileClock, Trash2, FileSpreadsheet } from 'lucide';
 import { icon, toast, timeAgo, el } from '../shared/ui.js';
 import { desk } from '../shared/bridge.js';
 
-// The suite's apps. Later versions switch `ready` on for GridBook and SlideStage.
+// The suite's apps. A later version switches `ready` on for SlideStage.
 const APPS = [
   { id: 'inkwell', name: 'Inkwell', kind: 'Documents', icon: Feather, ready: true, tile: 'oklch(0.74 0.13 285)', ink: 'oklch(0.22 0.05 285)' },
-  { id: 'gridbook', name: 'GridBook', kind: 'Spreadsheets · soon', icon: Sheet, ready: false },
+  { id: 'gridbook', name: 'GridBook', kind: 'Spreadsheets', icon: Sheet, ready: true, tile: 'oklch(0.74 0.13 155)', ink: 'oklch(0.22 0.05 155)' },
   { id: 'slidestage', name: 'SlideStage', kind: 'Presentations · soon', icon: Presentation, ready: false },
 ];
 
@@ -34,6 +34,7 @@ async function newDocument(kind = 'inkwell') {
 }
 
 document.getElementById('btn-new').addEventListener('click', () => newDocument('inkwell'));
+document.getElementById('btn-new-book').addEventListener('click', () => newDocument('gridbook'));
 document.getElementById('btn-open').addEventListener('click', () => desk.suite.openDialog());
 
 function folderOf(filePath) {
@@ -50,7 +51,7 @@ function recentRow(entry) {
       tabindex: entry.exists ? '0' : null,
       title: entry.exists ? `Open ${entry.path}` : `${entry.path} was moved or deleted`,
     },
-    el('span', { class: 'file-icon' }, icon(FileText, 18)),
+    el('span', { class: `file-icon ${entry.kind || 'inkwell'}` }, icon(entry.kind === 'gridbook' ? FileSpreadsheet : FileText, 18)),
     el(
       'span',
       { class: 'file-main' },
@@ -85,7 +86,7 @@ function draftRow(draft) {
   const row = el(
     'li',
     { class: 'file-row' },
-    el('span', { class: 'file-icon' }, icon(FileClock, 18)),
+    el('span', { class: `file-icon ${draft.kind || 'inkwell'}` }, icon(draft.kind === 'gridbook' ? FileSpreadsheet : FileClock, 18)),
     el(
       'span',
       { class: 'file-main' },

@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld('desk', {
     setState: (state) => ipcRenderer.send('doc:state', state),
     save: (html, page, saveAs = false) => ipcRenderer.invoke('doc:save', { html, page, saveAs }),
     autosave: (html, page, title, toFile) => ipcRenderer.invoke('doc:autosave', { html, page, title, toFile }),
+    // GridBook: the workbook as JSON, plus CSV of the current sheet for .csv files.
+    saveWorkbook: (content, csv, { saveAs = false, as = null } = {}) => ipcRenderer.invoke('doc:save', { content, csv, saveAs, as }),
+    autosaveWorkbook: (content, csv, title, toFile) => ipcRenderer.invoke('doc:autosave', { content, csv, title, toFile }),
     closeNow: () => ipcRenderer.invoke('doc:close-now'),
     print: () => ipcRenderer.invoke('doc:print'),
     exportPdf: (page) => ipcRenderer.invoke('doc:export-pdf', { page }),

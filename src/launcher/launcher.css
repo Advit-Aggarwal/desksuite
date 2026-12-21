@@ -117,3 +117,7 @@
 .file-row.missing .file-icon { color: var(--text-3); }
 
 .empty { margin: 14px 0 0; font-size: 13px; color: var(--text-3); }
+
+/* Each app keeps its own colour on the start screen: Inkwell purple, GridBook green. */
+.btn.primary.book { --accent: oklch(0.74 0.13 155); --accent-strong: oklch(0.8 0.12 155); --accent-ink: oklch(0.22 0.05 155); }
+.file-icon.gridbook { color: oklch(0.74 0.13 155); }

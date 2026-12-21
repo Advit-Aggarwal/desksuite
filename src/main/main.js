@@ -7,7 +7,34 @@ const store = require('./store');
 
 const APP_DIR = path.join(__dirname, '..', '..', 'app');
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
-const DOC_FILTERS = [{ name: 'Inkwell document', extensions: ['html', 'htm'] }];
+// The apps and their files. GridBook also opens and saves CSV (values of one sheet).
+const KINDS = {
+  inkwell: {
+    name: 'Inkwell',
+    noun: 'document',
+    filters: [{ name: 'Inkwell document', extensions: ['html', 'htm'] }],
+    extensions: ['html', 'htm'],
+    size: { width: 1180, height: 820 },
+  },
+  gridbook: {
+    name: 'GridBook',
+    noun: 'workbook',
+    filters: [
+      { name: 'GridBook workbook', extensions: ['gridbook'] },
+      { name: 'CSV, values of the current sheet', extensions: ['csv'] },
+    ],
+    extensions: ['gridbook', 'csv'],
+    size: { width: 1280, height: 840 },
+  },
+};
+const OPEN_FILTERS = [
+  { name: 'DeskSuite files', extensions: ['html', 'htm', 'gridbook', 'csv'] },
+  { name: 'Inkwell documents', extensions: ['html', 'htm'] },
+  { name: 'GridBook workbooks and CSV', extensions: ['gridbook', 'csv'] },
+];
+
+const extOf = (filePath) => path.extname(filePath).slice(1).toLowerCase();
+const kindOfPath = (filePath) => (KINDS.gridbook.extensions.includes(extOf(filePath)) ? 'gridbook' : 'inkwell');
 
 // Colours the native window buttons share with the dark title bar.
 const CHROME = { background: '#17181c', symbols: '#c9cbd3', height: 40 };
@@ -187,7 +214,21 @@ async function readDocument(filePath) {
 }
 
 function titleFromPath(filePath) {
-  return path.basename(filePath).replace(/\.(html?|HTML?)$/, '');
+  return path.basename(filePath, path.extname(filePath));
+}
+
+async function readText(filePath) {
+  const stats = await fs.stat(filePath);
+  if (stats.size > MAX_FILE_BYTES) throw new Error('This file is larger than 50 MB.');
+  return fs.readFile(filePath, 'utf8');
+}
+
+// What a document window writes to its file, by app and file type.
+function fileContents(doc, filePath, payload) {
+  if (doc.kind === 'gridbook') {
+    return extOf(filePath) === 'csv' ? String(payload.csv ?? '') : String(payload.content ?? '');
+  }
+  return wrapAsPage(titleFromPath(filePath), String(payload.html ?? ''), payload.page);
 }
 
 // ---- Document windows ----
@@ -201,7 +242,9 @@ function findWindowForPath(filePath) {
   return null;
 }
 
-async function openDocumentWindow({ filePath = null, draftId = null } = {}) {
+async function openDocumentWindow({ filePath = null, draftId = null, kind = null } = {}) {
+  const docKind = kind || (filePath ? kindOfPath(filePath) : 'inkwell');
+  const info = KINDS[docKind];
   if (filePath) {
     const existing = findWindowForPath(filePath);
     if (existing) {
@@ -212,26 +255,25 @@ async function openDocumentWindow({ filePath = null, draftId = null } = {}) {
 
   const win = new BrowserWindow({
     ...baseWindowOptions(),
-    width: 1180,
-    height: 820,
+    ...info.size,
     minWidth: 760,
     minHeight: 520,
-    title: 'Inkwell',
+    title: info.name,
   });
   const id = win.webContents.id;
   documents.set(id, {
-    kind: 'inkwell',
+    kind: docKind,
     filePath,
     draftId: draftId || (filePath ? null : store.newDraftId()),
     fromDraft: Boolean(draftId),
     dirty: false,
     closing: false,
   });
-  if (filePath) await store.addRecent(filePath, 'inkwell');
+  if (filePath) await store.addRecent(filePath, docKind);
 
   lockNavigation(win);
   addEditingMenu(win);
-  win.loadFile(path.join(APP_DIR, 'inkwell', 'index.html'));
+  win.loadFile(path.join(APP_DIR, docKind, 'index.html'));
   win.once('ready-to-show', () => win.show());
   win.on('close', (event) => onDocumentClose(win, event));
   win.on('closed', () => {
@@ -251,9 +293,9 @@ function onDocumentClose(win, event) {
     buttons: ['Save', "Don't save", 'Cancel'],
     defaultId: 0,
     cancelId: 2,
-    title: 'Inkwell',
+    title: KINDS[doc.kind].name,
     message: `Save changes to "${doc.title || 'Untitled'}" before closing?`,
-    detail: doc.filePath ? doc.filePath : 'This document has not been saved yet.',
+    detail: doc.filePath ? doc.filePath : `This ${KINDS[doc.kind].noun} has not been saved yet.`,
   });
   if (choice === 0) {
     win.webContents.send('doc:save-and-close');
@@ -282,8 +324,8 @@ ipcMain.handle('suite:list', async () => ({
 }));
 
 ipcMain.handle('suite:new', async (_event, kind) => {
-  if (kind !== 'inkwell') return { ok: false, reason: 'This app is not available yet.' };
-  await openDocumentWindow();
+  if (!KINDS[kind]) return { ok: false, reason: 'This app is not available yet.' };
+  await openDocumentWindow({ kind });
   return { ok: true };
 });
 
@@ -291,7 +333,7 @@ ipcMain.handle('suite:open-dialog', async (event) => {
   const result = await dialog.showOpenDialog(windowFor(event), {
     title: 'Open',
     properties: ['openFile'],
-    filters: DOC_FILTERS,
+    filters: OPEN_FILTERS,
   });
   if (result.canceled || result.filePaths.length === 0) return { ok: false };
   await openDocumentWindow({ filePath: result.filePaths[0] });
@@ -313,7 +355,7 @@ ipcMain.handle('suite:open-path', async (_event, filePath) => {
 ipcMain.handle('suite:open-draft', async (_event, draftId) => {
   const draft = await store.readDraft(draftId);
   if (!draft) return { ok: false, reason: 'That draft is no longer available.' };
-  await openDocumentWindow({ draftId });
+  await openDocumentWindow({ draftId, kind: KINDS[draft.kind] ? draft.kind : 'inkwell' });
   return { ok: true };
 });
 
@@ -331,6 +373,7 @@ ipcMain.handle('suite:show-launcher', () => {
 
 ipcMain.handle('doc:init', async (event) => {
   const doc = docFor(event);
+  if (doc.kind === 'gridbook') return initWorkbook(doc);
   if (doc.filePath) {
     try {
       const { html, page } = await readDocument(doc.filePath);
@@ -346,29 +389,53 @@ ipcMain.handle('doc:init', async (event) => {
   return { title: 'Untitled', filePath: null, html: '', page: cleanPage(null) };
 });
 
+async function initWorkbook(doc) {
+  if (doc.filePath) {
+    const title = titleFromPath(doc.filePath);
+    const format = extOf(doc.filePath) === 'csv' ? 'csv' : 'gridbook';
+    try {
+      return { title, filePath: doc.filePath, format, content: await readText(doc.filePath) };
+    } catch (err) {
+      return { title, filePath: doc.filePath, format, content: '', error: `Couldn't open this file: ${err.message}` };
+    }
+  }
+  if (doc.fromDraft) {
+    const draft = await store.readDraft(doc.draftId);
+    if (draft) return { title: draft.title || 'Untitled', filePath: null, format: 'gridbook', content: draft.html, recovered: true };
+  }
+  return { title: 'Untitled', filePath: null, format: 'gridbook', content: '' };
+}
+
 ipcMain.on('doc:state', (event, state) => {
   const doc = documents.get(event.sender.id);
   if (!doc) return;
   doc.dirty = Boolean(state.dirty);
   doc.title = String(state.title || 'Untitled');
   const win = windowFor(event);
-  if (win) win.setTitle(`${doc.dirty ? '• ' : ''}${doc.title} - Inkwell`);
+  if (win) win.setTitle(`${doc.dirty ? '• ' : ''}${doc.title} - ${KINDS[doc.kind].name}`);
 });
 
-ipcMain.handle('doc:save', async (event, { html, page, saveAs }) => {
+ipcMain.handle('doc:save', async (event, payload) => {
+  const { saveAs, as } = payload;
   const doc = docFor(event);
+  const info = KINDS[doc.kind];
   let filePath = doc.filePath;
   if (!filePath || saveAs) {
+    // "as" picks the file type to offer first, e.g. 'csv' for Export as CSV.
+    const filters = as
+      ? [...info.filters.filter((f) => f.extensions.includes(as)), ...info.filters.filter((f) => !f.extensions.includes(as))]
+      : info.filters;
     const result = await dialog.showSaveDialog(windowFor(event), {
       title: saveAs ? 'Save As' : 'Save',
-      defaultPath: `${doc.title && doc.title !== 'Untitled' ? doc.title : 'Untitled'}.html`,
-      filters: DOC_FILTERS,
+      defaultPath: `${doc.title && doc.title !== 'Untitled' ? doc.title : 'Untitled'}.${filters[0].extensions[0]}`,
+      filters,
     });
     if (result.canceled || !result.filePath) return { ok: false, canceled: true };
     filePath = result.filePath;
+    if (!info.extensions.includes(extOf(filePath))) filePath = `${filePath}.${info.extensions[0]}`;
   }
   try {
-    await fs.writeFile(filePath, wrapAsPage(titleFromPath(filePath), String(html ?? ''), page), 'utf8');
+    await fs.writeFile(filePath, fileContents(doc, filePath, payload), 'utf8');
   } catch (err) {
     return { ok: false, error: `Couldn't save: ${err.message}` };
   }
@@ -376,19 +443,24 @@ ipcMain.handle('doc:save', async (event, { html, page, saveAs }) => {
   doc.draftId = null;
   doc.fromDraft = false;
   doc.filePath = filePath;
-  await store.addRecent(filePath, 'inkwell');
-  return { ok: true, filePath, title: titleFromPath(filePath) };
+  await store.addRecent(filePath, doc.kind);
+  return { ok: true, filePath, title: titleFromPath(filePath), format: extOf(filePath) };
 });
 
 // Autosave: a saved document is written back to its own file; an untitled one
 // is kept as a draft that the launcher offers to reopen.
-ipcMain.handle('doc:autosave', async (event, { html, page, title, toFile }) => {
+ipcMain.handle('doc:autosave', async (event, payload) => {
+  const { html, page, title, toFile, content } = payload;
   const doc = docFor(event);
   try {
     if (doc.filePath) {
       if (!toFile) return { ok: true, target: 'none' };
-      await fs.writeFile(doc.filePath, wrapAsPage(titleFromPath(doc.filePath), String(html ?? ''), page), 'utf8');
+      await fs.writeFile(doc.filePath, fileContents(doc, doc.filePath, payload), 'utf8');
       return { ok: true, target: 'file' };
+    }
+    if (doc.kind === 'gridbook') {
+      await store.saveDraft(doc.draftId, 'gridbook', title || 'Untitled', String(content ?? ''), null);
+      return { ok: true, target: 'draft' };
     }
     await store.saveDraft(doc.draftId, 'inkwell', title || 'Untitled', String(html ?? ''), cleanPage(page));
     return { ok: true, target: 'draft' };

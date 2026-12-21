@@ -4,8 +4,8 @@ A local office suite for your desktop. It runs offline, keeps your files on your
 
 | App | For | Status |
 |---|---|---|
-| **Inkwell** | Documents | Available (0.2.0) |
-| **GridBook** | Spreadsheets | Planned |
+| **Inkwell** | Documents | Available (0.3.0) |
+| **GridBook** | Spreadsheets | Available (0.3.0) |
 | **SlideStage** | Presentations | Planned |
 
 DeskSuite is an independent project. It is not affiliated with, and doesn't copy the design of, any commercial office suite.
@@ -27,7 +27,7 @@ npm start
 
 ## The start screen
 
-- Make a new document, or open one.
+- Make a new document or workbook, or open one. Open picks the right app from the file type.
 - **Recent** lists the files you've opened or saved. Files that were moved or deleted are marked, and removed when you click them.
 - **Unsaved drafts** lists documents you never saved, if any were left open. Open a draft to keep working on it, or discard it.
 
@@ -99,9 +99,67 @@ Drag column borders to resize them. Right-click a cell for the everyday ones: cu
 | Ctrl+= / Ctrl+- / Ctrl+0 | Zoom in / out / reset |
 | Ctrl+click a link | Open it in your browser |
 
-### File format
+### File format (Inkwell)
 
 Inkwell saves plain `.html` files, so any browser can open them. Page size, orientation and margins (in mm) are stored in a `<meta name="inkwell-page">` tag. Files from 0.1 open as before. `.docx` import and export are planned for a later version.
+
+## GridBook
+
+**The sheet**
+- 10,000 rows and 260 columns (A to IZ) per sheet; only the cells on screen are drawn, so big sheets scroll smoothly
+- Type to fill a cell; numbers, percentages (`12%`), money (`₹1,250`) and dates (`2026-12-19`) are recognised
+- Formula bar with a name box (type `B4` or `A1:C9` to go there) and an fx button for the function list
+- Click cells while typing a formula to add their addresses; **F4** switches between `A1`, `$A$1`, `A$1` and `$A1`
+- Function names are suggested as you type, and the expected arguments are shown inside the brackets
+- Drag the fill handle to copy formulas or continue a series: numbers, dates, Mon/Tue…, January/February…, Item 1/Item 2…
+- Drag column and row edges to resize; double-click an edge to fit
+- Several sheets: add, rename (double-click), duplicate, move, delete; formulas in other sheets follow renames
+- The status bar shows the sum, average and count of the selection
+
+**Formulas:** about 70 functions, including SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, ROUND, IF, IFS, IFERROR, AND, OR,
+SUMIF, COUNTIF, AVERAGEIF, SUMPRODUCT, VLOOKUP, HLOOKUP, XLOOKUP, INDEX, MATCH, CONCAT, TEXTJOIN, LEFT, RIGHT, MID,
+UPPER, LOWER, PROPER, TRIM, SUBSTITUTE, TEXT, VALUE, TODAY, NOW, DATE, YEAR, MONTH, DAY. References can point to
+other sheets (`'Sheet 2'!A1`), whole columns (`A:A`) and rows. Errors show as `#DIV/0!`, `#REF!`, `#NAME?` and so on,
+and a formula that refers to itself shows `#CYCLE!`. GridBook's formula engine is written for DeskSuite.
+
+**Home tab:** undo and redo; cut, copy and paste; font and size; bold, italic, underline, strikethrough; text colour
+and fill colour; borders; alignment and wrap text; number formats (number, currency, percentage, dates, time,
+scientific, text) and decimal places; AutoSum (sum, average, count, max, min); sort; clear
+
+**Insert tab:** rows and columns, a new sheet, functions, today's date and the time
+
+**Formulas tab:** insert function, AutoSum and friends, show formulas instead of results, recalculate (F9)
+
+**Data tab:** sort A to Z or Z to A by the current column (headings and a totals row stay in place), fill down,
+fill right, remove duplicate rows
+
+**Layout tab:** A4 or Letter, portrait or landscape, print gridlines. **View tab:** zoom, gridlines, formula bar
+
+**Right-click** a cell, a row number or a column letter for the everyday actions.
+
+**Files:** GridBook saves `.gridbook` workbooks (JSON: every sheet, formula and format). It also opens CSV files and
+can save or export the current sheet as CSV (values only, as other spreadsheet apps do). Print and Export PDF print
+the used part of the current sheet. AutoSave and drafts work as in Inkwell.
+
+### GridBook shortcuts
+
+| Keys | Action |
+|---|---|
+| Arrows, Tab, Enter | Move (Shift goes back) |
+| Shift + arrows | Extend the selection |
+| Ctrl + arrows | Jump to the edge of the data |
+| Ctrl+Home / Ctrl+End | First cell / last used cell |
+| F2 | Edit the cell |
+| Delete | Clear the selection |
+| Alt+Enter | New line inside a cell |
+| Alt+= | AutoSum |
+| F4 | Toggle `$` in the reference you are typing |
+| Ctrl+D / Ctrl+R | Fill down / fill right |
+| Ctrl+; | Today's date |
+| Ctrl+` | Show formulas |
+| Ctrl+Space / Shift+Space | Select the column / row |
+| Ctrl+PageUp / PageDown | Previous / next sheet |
+| F9 | Recalculate |
 
 ## Roadmap
 
@@ -109,7 +167,8 @@ Inkwell saves plain `.html` files, so any browser can open them. Page size, orie
 |---|---|
 | 0.2 | Inkwell: rulers and custom margins, landscape, tables, find and replace, checklists, indent, change case, sub/superscript, symbols, date, spell-check suggestions, table shading and borders, format painter (done) |
 | 0.2.x | Inkwell: open and save `.docx`, headers and footers, page numbers |
-| 0.3 | GridBook: grid, formulas, formatting, multiple sheets, CSV |
+| 0.3 | GridBook: grid, formulas, formatting, multiple sheets, CSV (done) |
+| 0.3.x | GridBook: freeze panes, merge cells, find and replace, filters, charts, conditional formatting |
 | 0.4 | SlideStage: slides, text boxes, shapes, pictures, presenting |
 | Later | `.xlsx` and `.pptx`, charts, styles, comments, templates |
 
@@ -121,9 +180,10 @@ src/
     main.js
     preload.js   the only bridge to the pages (window.desk)
     store.js     recent files and drafts, kept in the app's data folder
-  shared/     dark theme, Figtree font, shared helpers
+  shared/     dark theme, Figtree font, the shared ribbon (ribbon.css, ribbon.js), helpers
   launcher/   start screen
   inkwell/    document editor
+  gridbook/   spreadsheets: formula.js (formula engine), workbook.js (sheets, values, undo, files), grid.js (the sheet on screen)
 scripts/build.mjs   bundles each page into app/ with esbuild
 ```
 
